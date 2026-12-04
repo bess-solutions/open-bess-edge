@@ -44,6 +44,7 @@ include = ["src", "registry", "data", "config", "tests", "docs", "README.md", "L
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 addopts = "-ra --strict-markers"
@@ -55,7 +56,7 @@ branch = true
 omit = ["src/open_bess_edge/experimental/*"]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 93
 show_missing = true
 
 [tool.ruff]

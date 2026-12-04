@@ -21,9 +21,12 @@ jobs:
       - run: pip install -e ".[dev]" c104 cantools
       - run: pip install "pymodbus==${{ matrix.pymodbus }}"
         if: matrix.pymodbus != 'latest'
+      - name: Log installed pymodbus version
+        run: python -c "import pymodbus; print('pymodbus:', pymodbus.__version__)"
       - run: ruff check src tests
       - run: mypy
-      - run: pytest -q --cov=open_bess_edge --cov-report=term-missing
+      - run: pytest -q --cov=open_bess_edge --cov-report=term-missing --cov-report=json:coverage.json
+      - run: python scripts/check_coverage.py coverage.json
       - run: python scripts/verify_claims.py
 
   test-windows:
@@ -46,7 +49,15 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
       - run: bandit -q -r src/open_bess_edge -x src/open_bess_edge/experimental
-      - run: pip-audit
+      - name: Run pip-audit and save JSON report
+        run: pip-audit --format json --output pip-audit-report.json
+      - name: Upload pip-audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-audit-report
+          path: pip-audit-report.json
+          if-no-files-found: warn
 
   package:
     name: Build & Package Validation
@@ -55,3 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install build && python -m build
       - run: docker build -t open-bess-edge:ci .
+      - name: Build and verify hardened read-only container
+        run: |
+          docker build -f Dockerfile.hardened -t open-bess-edge:hardened .
+          docker run --rm --read-only --cap-drop=ALL --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid open-bess-edge:hardened check-config /app/config/edge_config.yaml

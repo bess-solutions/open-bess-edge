@@ -250,3 +250,72 @@ async def test_vendor_profile_telemetry_roundtrip_with_sign_and_units(profile, u
             assert t.soc_pct == pytest.approx(62.5, abs=0.51)
         if "soh_pct" in b:
             assert t.soh_pct == pytest.approx(97.0, abs=0.51)
+
+
+async def test_driver_edge_branches_verify_comm_error_and_heartbeat():
+    from open_bess_edge.modbus.profile import parse_profile
+
+    async with Rig() as r:
+        # connect_now retorna True inmediatamente si ya está conectado
+        assert await r.plant.connect_now(0.5) is True
+        # señal solicitada sin binding en el perfil se omite limpiamente
+        t_partial = await r.plant.read_telemetry(["frequency_hz", "ambient_c"])
+        assert t_partial.frequency_hz is not None and t_partial.ambient_c is None
+
+        # fallo de transporte durante verificación por relectura en write_setpoints
+        real_read = r.plant.transport.read
+
+        async def fail_verify_read(fn, addr, count, unit):
+            if addr >= 200:
+                raise PlantCommError("verify link lost")
+            return await real_read(fn, addr, count, unit)
+
+        r.plant.transport.read = fail_verify_read  # type: ignore[method-assign]
+        wr = await r.plant.write_setpoints(50.0, 0.0, verify=True)
+        assert not wr.ok and wr.verified is False and "verify:" in wr.detail
+        r.plant.transport.read = real_read  # type: ignore[method-assign]
+
+        # fallo de transporte al escribir heartbeat devuelve False
+        async def fail_hb_write(addr, vals, unit):
+            raise PlantCommError("hb link lost")
+
+        r.plant.transport.write = fail_hb_write  # type: ignore[method-assign]
+        assert await r.plant.heartbeat() is False
+
+    # perfil con scale_register fuera de rango (|sf| > 10), sin binding Q ni heartbeat, y setpoint FLOAT32
+    raw = {
+        "device": {"protocol": "modbus_tcp"},
+        "registers": {
+            "f_reg": {"address": 100, "type": "UINT16", "scale": 1.0, "scale_register": "sf_reg"},
+            "sf_reg": {"address": 101, "type": "INT16"},
+            "p_set": {"address": 200, "type": "FLOAT32", "access": "RW"},
+        },
+        "canonical": {
+            "frequency_hz": {"register": "f_reg"},
+            "p_setpoint_kw": {"register": "p_set"},
+        },
+    }
+    prof = parse_profile(raw, "custom_sf_f32")
+    bank = RegisterBank()
+    bank.define("holding", 100, 2, 0)
+    bank.define("holding", 200, 2, 0)
+    bank.holding[100] = 50
+    bank.holding[101] = 25  # |sf| > 10 -> inválido
+    srv = SimModbusServer(bank, unit_ids=(1,))
+    port = await srv.start()
+    plant = ModbusPlant(prof, PyModbusTransport("127.0.0.1", port, 0.3), 1)
+    try:
+        assert await plant.connect_now(2.0)
+        t_bad_sf = await plant.read_telemetry()
+        assert t_bad_sf.frequency_hz is None and "frequency_hz" in t_bad_sf.invalid
+        # escribir Q != 0 cuando no hay binding Q -> q_sin_binding
+        wr_no_q = await plant.write_setpoints(10.0, 5.0)
+        assert not wr_no_q.ok and "q_sin_binding" in wr_no_q.detail
+        # escribir FLOAT32 sin Q -> ok
+        wr_f32 = await plant.write_setpoints(12.5, 0.0)
+        assert wr_f32.ok and wr_f32.extra["applied_p_kw"] == pytest.approx(12.5)
+        # heartbeat sin binding devuelve True
+        assert await plant.heartbeat() is True
+    finally:
+        await plant.close()
+        await srv.stop()

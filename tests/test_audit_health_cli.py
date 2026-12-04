@@ -22,6 +22,7 @@ def test_audit_chain_verifies_and_detects_tampering(tmp_path):
     a = AuditLog(p)
     for i in range(20):
         a.event("X", 1000.0 + i, i=i)
+    cp = a.checkpoint()
     a.close()
     assert verify_chain([p])[0]
     lines = p.read_text().splitlines()
@@ -38,6 +39,14 @@ def test_audit_chain_verifies_and_detects_tampering(tmp_path):
     # 4. línea ilegible
     t4 = tmp_path / "t4.jsonl"; t4.write_text("\n".join(lines[:3]) + "\nno-json\n")
     assert not verify_chain([t4])[0]
+    # 5. truncado de la cola: sin anclaje externo el prefijo valida, con checkpoint falla
+    t5 = tmp_path / "t5.jsonl"; t5.write_text("\n".join(lines[:-1]) + "\n")
+    assert verify_chain([t5])[0]
+    ok_seq, msg_seq = verify_chain([t5], expected_seq=cp["seq"])
+    assert not ok_seq and "truncado" in msg_seq
+    ok_hash, msg_hash = verify_chain([t5], expected_hash=cp["hash"])
+    assert not ok_hash and "truncado" in msg_hash
+    assert verify_chain([p], expected_seq=cp["seq"], expected_hash=cp["hash"])[0]
 
 
 def test_audit_resume_and_rotation(tmp_path):

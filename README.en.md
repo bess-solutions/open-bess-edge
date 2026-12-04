@@ -62,7 +62,9 @@ A device profile permits **control** only if it declares an active power setpoin
 Rule set validity (`VIGENTE`/`EN_EVALUACION`/`SUPUESTO`) is audited and exposed at `/status`. If not `VIGENTE`, the node requires `accept_unverified_rule_set: true`. A local EMS can supply an expiring base schedule via authenticated HTTP (loopback only, plaintext). Example: `config/installation_btm_peak_shaving.yaml`; architectural decisions: `docs/spec/INSTALLATION.md`.
 
 ## Verification
-`make check` runs linting, strict mypy type checking, test suites, claims verifier, and security audit. It covers unit, property-based, end-to-end Modbus TCP with fault injection, fuzzing, and loopback latency tests. Compatible with pymodbus ≥ 3.9.2 (3.9.2 through 3.15.0 validated; 3.8.x is excluded due to acceptance of invalid transaction IDs).
+`make check` runs linting, strict mypy type checking, test suites (299 core canonical tests + 7 optional experimental tests), coverage gates (≥93% overall and ≥95% per module in `safety/`, `control/`, and `modbus/`), claims verifier, and security audit. It covers unit, property-based, Hypothesis state-machine, end-to-end Modbus TCP fault-injection proxy (`tests/test_transport_faults.py`), fuzzing, and loopback latency tests. Compatible with pymodbus ≥ 3.9.2 (CI matrix covers 3.9.2 through latest `<4`; 3.8.x is excluded due to acceptance of invalid transaction IDs).
+
+OT security documentation and threat analysis: `docs/security/THREAT_MODEL_STRIDE.md`, `docs/security/IEC_62443_4_2_MAPPING.md`, and `docs/cybersecurity.md`.
 
 ## Experimental Modules (`open_bess_edge.experimental`, Outside Control Loop)
 CAN/DBC (validated with `cantools`), IEC 60870-5-104 (interoperates on STARTDT and interrogation with `c104`; without t1/t2/t3 timers), and a GOOSE-like codec over UDP loopback (not Layer 2 GOOSE). No latency guarantees are claimed.

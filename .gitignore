@@ -30,6 +30,7 @@ pytest_run.log
 .coverage
 .coverage.*
 coverage.xml
+coverage.json
 htmlcov/
 test_errors.txt
 tests_output.txt
