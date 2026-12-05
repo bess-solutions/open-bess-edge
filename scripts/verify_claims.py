@@ -33,6 +33,9 @@ readme_en = (ROOT / "README.en.md").read_text(encoding="utf-8") if (ROOT / "READ
 status = (ROOT / "PROJECT_STATUS.md").read_text(encoding="utf-8")
 
 # 1. Verificación de tests canónicos y opcionales
+CANONICAL_TESTS = 299
+C104_TESTS = 3
+CANTOOLS_TESTS = 4
 has_c104 = importlib.util.find_spec("c104") is not None
 has_cantools = importlib.util.find_spec("cantools") is not None
 
@@ -43,14 +46,18 @@ n = re.search(r"(\d+) tests? collected", col.stdout) or re.search(r"^(\d+) tests
 n_real = int(n.group(1)) if n else -1
 
 if has_c104 and has_cantools:
-    check(bool(m) and n_real == int(m.group(1)),
-          f"tests declarados ({m.group(1) if m else '?'}) == recolectados ({n_real}) con módulos opcionales (c104 y cantools)")
+    expected_total = CANONICAL_TESTS + C104_TESTS + CANTOOLS_TESTS
+    check(bool(m) and n_real == int(m.group(1)) == expected_total,
+          f"tests declarados ({m.group(1) if m else '?'}) == recolectados ({n_real}) == {expected_total} con c104 y cantools")
 elif has_cantools and not has_c104:
-    check(n_real == 282, f"tests recolectados ({n_real}) == 282 con cantools activo (sin c104)")
+    expected = CANONICAL_TESTS + CANTOOLS_TESTS
+    check(n_real == expected, f"tests recolectados ({n_real}) == {expected} con cantools activo (sin c104)")
 elif has_c104 and not has_cantools:
-    check(n_real == 281, f"tests recolectados ({n_real}) == 281 con c104 activo (sin cantools)")
+    expected = CANONICAL_TESTS + C104_TESTS
+    check(n_real == expected, f"tests recolectados ({n_real}) == {expected} con c104 activo (sin cantools)")
 else:
-    check(n_real == 278, f"tests recolectados ({n_real}) == 278 canónicos del núcleo (c104={has_c104}, cantools={has_cantools})")
+    check(n_real == CANONICAL_TESTS,
+          f"tests recolectados ({n_real}) == {CANONICAL_TESTS} canónicos del núcleo (c104={has_c104}, cantools={has_cantools})")
 
 # 2. Guardas de seguridad BESS-GUARD declaradas en README existen en el código
 from open_bess_edge.safety import envelope  # noqa: E402

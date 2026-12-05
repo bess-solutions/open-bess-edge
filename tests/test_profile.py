@@ -138,3 +138,46 @@ def test_word_and_byte_order_from_profile():
     p = parse_profile(d, "x")
     assert p.byte_order is Order.LITTLE and p.word_order is Order.LITTLE
     assert p.registers["f_measured"].rtype is RegType.UINT16
+
+
+def test_profile_edge_branches_and_scale_register(tmp_path):
+    from open_bess_edge.modbus.profile import apply_scale, unapply_scale
+
+    # read_plan ignora señales sin binding
+    base = load_profile("open_bess_edge_reference")
+    assert len(base.read_plan(["frequency_hz", "ambient_c"])) >= 1
+
+    # resolve_profile_path relativo con base_dir y error de lectura UTF-8
+    rel = tmp_path / "sub" / "p.json"
+    rel.parent.mkdir()
+    rel.write_bytes(b"\xff\xfe")
+    assert resolve_profile_path("sub/p.json", base_dir=tmp_path) == rel
+    with pytest.raises(ProfileError, match="No se pudo leer"):
+        load_profile("sub/p.json", base_dir=tmp_path)
+
+    # scale_register por nombre
+    d_sf = mutate(lambda d: (
+        d["registers"].update({"sf_reg": {"address": 199, "type": "INT16"}}),
+        d["registers"]["f_measured"].update({"scale_register": "sf_reg"}),
+    ))
+    p_sf = parse_profile(d_sf, "sf")
+    assert p_sf.registers["f_measured"].scale_register == "sf_reg"
+
+    # ramas inválidas en parse_profile
+    with pytest.raises(ProfileError, match="inválido"):
+        parse_profile(mutate(lambda d: d["registers"].__setitem__("f_measured", "bad")), "x")
+    with pytest.raises(ProfileError, match="scale_register"):
+        parse_profile(mutate(lambda d: d["registers"]["f_measured"].__setitem__("scale_register", "nope")), "x")
+    with pytest.raises(ProfileError, match="'canonical'"):
+        parse_profile(mutate(lambda d: d.__setitem__("canonical", ["bad"])), "x")
+    with pytest.raises(ProfileError, match="requiere 'register'"):
+        parse_profile(mutate(lambda d: d["canonical"].__setitem__("frequency_hz", {})), "x")
+    with pytest.raises(ProfileError, match="no admite scale_register"):
+        parse_profile(mutate(lambda d: (
+            d["registers"].update({"sf_reg": {"address": 199, "type": "INT16"}}),
+            d["registers"][d["canonical"]["p_setpoint_kw"]["register"]].update({"scale_register": "sf_reg"}),
+        )), "x")
+
+    # escala no entera (1/0.3 no entero)
+    assert apply_scale(10.0, 0.3) == pytest.approx(3.0)
+    assert unapply_scale(3.0, 0.3) == pytest.approx(10.0)
