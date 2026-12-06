@@ -244,9 +244,17 @@ class NodeResilienceStateMachine(RuleBasedStateMachine):
             assert self.node.state is not NodeState.RUNNING
 
 
+_active_settings = settings.default
 TestNodeResilienceStateMachine = NodeResilienceStateMachine.TestCase
-TestNodeResilienceStateMachine.settings = settings(
-    max_examples=35,
-    stateful_step_count=30,
-    deadline=None,
-)
+if _active_settings.max_examples >= 1000:
+    TestNodeResilienceStateMachine.settings = settings(
+        max_examples=_active_settings.max_examples,
+        stateful_step_count=max(_active_settings.stateful_step_count, 50),
+        deadline=None,
+    )
+else:
+    TestNodeResilienceStateMachine.settings = settings(
+        max_examples=35,
+        stateful_step_count=30,
+        deadline=None,
+    )

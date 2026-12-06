@@ -70,3 +70,36 @@ jobs:
         run: |
           docker build -f Dockerfile.hardened -t open-bess-edge:hardened .
           docker run --rm --read-only --cap-drop=ALL --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid open-bess-edge:hardened check-config /app/config/edge_config.yaml
+      - name: Smoke test hardened read-only container runtime with audit volume
+        run: |
+          docker rm -f obe-hardened-smoke >/dev/null 2>&1 || true
+          docker volume rm -f obe-audit-smoke >/dev/null 2>&1 || true
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              docker logs obe-hardened-smoke 2>&1 || true
+            fi
+            docker rm -f obe-hardened-smoke >/dev/null 2>&1 || true
+            docker volume rm -f obe-audit-smoke >/dev/null 2>&1 || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+
+          docker run -d --name obe-hardened-smoke \
+            --read-only --cap-drop=ALL --security-opt no-new-privileges \
+            --user 10001:10001 \
+            --tmpfs /tmp:rw,noexec,nosuid \
+            -v obe-audit-smoke:/var/lib/open-bess-edge \
+            open-bess-edge:hardened run --config /app/config/edge_config.yaml
+
+          healthy=0
+          for _ in $(seq 1 20); do
+            if docker exec obe-hardened-smoke python -c "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2); body=r.read(); sys.exit(0 if r.status==200 and b'ok' in body else 1)" >/dev/null 2>&1; then
+              healthy=1
+              break
+            fi
+            sleep 1
+          done
+          [ "$healthy" -eq 1 ]
+          docker exec obe-hardened-smoke sh -c 'test -s /var/lib/open-bess-edge/audit.jsonl'
+          docker exec obe-hardened-smoke open-bess-edge verify-audit /var/lib/open-bess-edge/audit.jsonl

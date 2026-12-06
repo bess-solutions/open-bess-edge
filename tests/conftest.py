@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import os
+
 import pytest
+from hypothesis import settings
 
 from open_bess_edge.config import EdgeConfig, parse_config
 from open_bess_edge.models import Telemetry
+
+settings.register_profile("ci", max_examples=35, stateful_step_count=30, deadline=None)
+settings.register_profile("nightly", max_examples=1000, stateful_step_count=50, deadline=None)
+if _hypothesis_profile := os.environ.get("HYPOTHESIS_PROFILE", "").strip():
+    settings.load_profile(_hypothesis_profile)
 
 
 def make_cfg(**over) -> EdgeConfig:

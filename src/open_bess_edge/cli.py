@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import EdgeConfig, load_config, reference_config
-from .errors import OpenBessEdgeError
+from .errors import ConfigError, OpenBessEdgeError
 from .modbus.profile import list_profiles, load_profile
 from .runtime.audit import verify_chain
 from .runtime.dispatch_api import DispatchApi, load_api_token
@@ -87,6 +87,31 @@ async def _simulate(cfg: EdgeConfig, duration: float) -> int:
     return 0
 
 
+def _load_checkpoint_anchor(path: Path) -> tuple[int | None, str | None]:
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+        cp_data = json.loads(raw_text)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"no se pudo leer el checkpoint '{path}': {exc}") from exc
+    if not isinstance(cp_data, dict):
+        raise ConfigError("el archivo de checkpoint debe contener un objeto JSON")
+    if "seq" not in cp_data and "hash" not in cp_data:
+        raise ConfigError("el checkpoint debe incluir al menos 'seq' o 'hash'")
+    exp_seq: int | None = None
+    if "seq" in cp_data:
+        seq_val = cp_data["seq"]
+        if seq_val is None or isinstance(seq_val, bool) or not isinstance(seq_val, int) or seq_val < 0:
+            raise ConfigError("el campo 'seq' del checkpoint debe ser un entero >= 0")
+        exp_seq = seq_val
+    exp_hash: str | None = None
+    if "hash" in cp_data:
+        hash_val = cp_data["hash"]
+        if not isinstance(hash_val, str) or not hash_val.strip():
+            raise ConfigError("el campo 'hash' del checkpoint debe ser un string no vacío")
+        exp_hash = hash_val
+    return exp_seq, exp_hash
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="open-bess-edge", description="Open BESS Edge — gateway de borde para BESS")
     ap.add_argument("--log-level", default="INFO")
@@ -102,6 +127,9 @@ def main(argv: list[str] | None = None) -> int:
     pi.add_argument("profile", nargs="?")
     v = sub.add_parser("verify-audit", help="verificar la cadena de hash de la auditoría")
     v.add_argument("files", nargs="+", type=Path)
+    v.add_argument("--expected-seq", type=int, default=None, help="secuencia final esperada desde un ancla externa")
+    v.add_argument("--expected-hash", type=str, default=None, help="hash SHA-256 final esperado desde un ancla externa")
+    v.add_argument("--checkpoint", type=Path, default=None, help="archivo JSON de punto de control externo ({'seq', 'hash'})")
     sub.add_parser("version")
     a = ap.parse_args(argv)
     _setup_logging(a.log_level)
@@ -111,7 +139,20 @@ def main(argv: list[str] | None = None) -> int:
             print(__version__)
             return 0
         if a.cmd == "verify-audit":
-            ok, msg = verify_chain(a.files)
+            if a.checkpoint is not None and (a.expected_seq is not None or a.expected_hash is not None):
+                raise ConfigError("no combine --checkpoint con --expected-seq/--expected-hash")
+            if a.checkpoint is not None:
+                exp_seq, exp_hash = _load_checkpoint_anchor(a.checkpoint)
+            else:
+                if a.expected_seq is not None and a.expected_seq < 0:
+                    raise ConfigError("expected-seq no puede ser negativo")
+                if a.expected_hash is not None and not a.expected_hash.strip():
+                    raise ConfigError("expected-hash no puede estar vacío")
+                exp_seq, exp_hash = a.expected_seq, a.expected_hash
+            try:
+                ok, msg = verify_chain(a.files, expected_seq=exp_seq, expected_hash=exp_hash)
+            except OSError as exc:
+                raise ConfigError(f"no se pudo leer el archivo de auditoría: {exc}") from exc
             print(("OK: " if ok else "FALLO: ") + msg)
             return 0 if ok else 2
         if a.cmd == "profile-info":

@@ -33,7 +33,7 @@ readme_en = (ROOT / "README.en.md").read_text(encoding="utf-8") if (ROOT / "READ
 status = (ROOT / "PROJECT_STATUS.md").read_text(encoding="utf-8")
 
 # 1. Verificación de tests canónicos y opcionales
-CANONICAL_TESTS = 299
+CANONICAL_TESTS = 305
 C104_TESTS = 3
 CANTOOLS_TESTS = 4
 has_c104 = importlib.util.find_spec("c104") is not None

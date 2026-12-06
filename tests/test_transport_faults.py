@@ -503,3 +503,79 @@ async def test_node_ambiguous_write_forces_verify_and_comm_loss_zeroes_output() 
         await node.stop()
         await proxy.stop()
         await srv.stop()
+
+
+async def test_close_waits_bounded_during_stalled_call_and_node_stop() -> None:
+    timeout_s = 0.08
+    tr = PyModbusTransport("127.0.0.1", _free_closed_port(), timeout_s)
+    assert tr._outer_s == pytest.approx(timeout_s * 1.5 + 0.1)
+
+    class _SlowClient:
+        connected = True
+
+        async def read_holding_registers(self, *args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(2.0)
+            return None
+
+        def close(self) -> None:
+            self.connected = False
+
+    tr._client = _SlowClient()  # type: ignore[assignment]
+    read_task = asyncio.create_task(tr.read("holding", 100, 1, 1))
+    await asyncio.sleep(0.01)
+
+    t0 = time.monotonic()
+    await tr.close()
+    close_elapsed = time.monotonic() - t0
+
+    # close() no es instantáneo: espera hasta que _call termine por _outer_s
+    assert close_elapsed >= tr._outer_s * 0.6
+    assert close_elapsed <= tr._outer_s + 0.3
+    assert not tr.connected
+    with pytest.raises(PlantCommError, match="timeout Modbus"):
+        await read_task
+
+    # EdgeNode.stop() completa limpiamente aunque exista un _connect_task colgado en poll_connection()
+    cfg = make_cfg(
+        modbus={"timeout_s": timeout_s, "reconnect_min_s": 0.05},
+        runtime={"cycle_ms": 100, "comm_loss_hold_s": 0.5, "startup_valid_cycles": 2},
+    )
+    node = build_node(cfg, host="127.0.0.1", port=_free_closed_port(), clock=ManualClock())
+
+    async def stall_connect(self: Any) -> bool:
+        await asyncio.sleep(2.0)
+        return True
+
+    with patch("open_bess_edge.modbus.transport.AsyncModbusTcpClient.connect", stall_connect):
+        assert node.plant.poll_connection() is False
+        await asyncio.sleep(0.01)
+        assert node.plant._connect_task is not None
+        t0 = time.monotonic()
+        await node.stop()
+        stop_elapsed = time.monotonic() - t0
+    assert stop_elapsed <= 0.5
+    assert node.state is NodeState.STOPPED
+    assert not node.plant.connected
+    assert node.plant._connect_task is None
+
+    # También con un cliente atascado en escritura durante write_zero() en stop()
+    node2 = build_node(cfg, host="127.0.0.1", port=_free_closed_port(), clock=ManualClock())
+    node2.control_enabled = True
+
+    class _SlowWriteClient:
+        connected = True
+
+        async def write_register(self, *args: Any, **kwargs: Any) -> Any:
+            await asyncio.sleep(2.0)
+            return None
+
+        def close(self) -> None:
+            self.connected = False
+
+    node2.plant.transport._client = _SlowWriteClient()  # type: ignore[attr-defined]
+    t0 = time.monotonic()
+    await node2.stop()
+    stop2_elapsed = time.monotonic() - t0
+    assert stop2_elapsed <= cfg.modbus.timeout_s * 2 + tr._outer_s + 0.4
+    assert node2.state is NodeState.STOPPED
+    assert not node2.plant.connected

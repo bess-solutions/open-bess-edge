@@ -1,7 +1,14 @@
 # ==============================================================================
 # Open BESS Edge v3 — Contenedor Endurecido (non-root, read-only rootfs ready)
+# Requiere un volumen escribible en /var/lib/open-bess-edge para
+# /var/lib/open-bess-edge/audit.jsonl (y --tmpfs /tmp:rw,noexec,nosuid).
+# Si se usa un bind mount del host en lugar de un volumen nombrado, el
+# directorio del host debe pertenecer / ser escribible por UID/GID 10001:10001.
 # Diseñado para ejecutarse con:
-#   docker run --read-only --cap-drop=ALL --tmpfs /tmp:rw,noexec,nosuid ...
+#   docker run --read-only --cap-drop=ALL --security-opt no-new-privileges \
+#     --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid \
+#     -v open-bess-edge-audit:/var/lib/open-bess-edge \
+#     open-bess-edge:hardened run --config /app/config/edge_config.yaml
 # ==============================================================================
 
 FROM python:3.12-slim AS build
