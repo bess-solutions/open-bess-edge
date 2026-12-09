@@ -5,22 +5,22 @@ name: Release
 on:
   push:
     tags:
-      - "v*.*.*"    # Trigger on version tags: v1.0.0, v2.1.3-rc1, etc.
+      - "v*.*.*"    # Trigger on version tags: v3.1.1, v3.2.0-rc1, etc.
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release (e.g. v1.4.0)"
+        description: "Tag to release (e.g. v3.1.1)"
         required: true
 
 permissions: read-all
 
 env:
   IMAGE_NAME: bessai-edge-gateway
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.12"
 
 jobs:
   # ─────────────────────────────────────────────────────────────────
-  # Job 1: Build Docker image + generate SBOM
+  # Job 1: Build hardened Docker image + generate SBOM
   # ─────────────────────────────────────────────────────────────────
   build:
     name: Build & SBOM
@@ -32,18 +32,46 @@ jobs:
     outputs:
       image-digest: ${{ steps.push.outputs.digest }}
       version: ${{ steps.version.outputs.VERSION }}
+      is-prerelease: ${{ steps.version.outputs.IS_PRERELEASE }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
           fetch-depth: 0  # Full history for release notes
 
-      - name: Extract version
+      - name: Extract version and tag policy
         id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          VERSION="${GITHUB_REF_NAME:-${{ github.event.inputs.tag }}}"
-          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Releasing: ${VERSION}"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_TAG}"
+          else
+            VERSION="${REF_NAME}"
+          fi
+          if ! printf '%s' "${VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "ERROR: Invalid release tag '${VERSION}' (expected vX.Y.Z or vX.Y.Z-rc1)" >&2
+            exit 1
+          fi
+          REPO_LOWER=$(printf '%s' "${REPO}" | tr '[:upper:]' '[:lower:]')
+          IMAGE_BASE="ghcr.io/${REPO_LOWER}/${IMAGE_NAME}"
+          if [[ "${VERSION}" == *-* ]]; then
+            IS_PRERELEASE="true"
+            TAGS="${IMAGE_BASE}:${VERSION}"
+          else
+            IS_PRERELEASE="false"
+            TAGS="${IMAGE_BASE}:${VERSION},${IMAGE_BASE}:latest"
+          fi
+          {
+            echo "VERSION=${VERSION}"
+            echo "IS_PRERELEASE=${IS_PRERELEASE}"
+            echo "TAGS=${TAGS}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing: ${VERSION} (prerelease=${IS_PRERELEASE})"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e  # v4.3.0
@@ -55,34 +83,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push versioned image
+      - name: Build and push hardened versioned image
         id: push
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
         with:
           context: .
-          file: Dockerfile
+          file: Dockerfile.hardened
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.VERSION }}
-            ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:latest
+          tags: ${{ steps.version.outputs.TAGS }}
           labels: |
-            org.opencontainers.image.title=BESSAI Edge Gateway
+            org.opencontainers.image.title=Open BESS Edge
             org.opencontainers.image.version=${{ steps.version.outputs.VERSION }}
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Install Syft (SBOM generator)
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+      - name: Download pinned Syft binary
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+        with:
+          syft-version: v1.57.2
 
       - name: Generate SBOM (SPDX + CycloneDX)
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+          REPO: ${{ github.repository }}
         run: |
-          syft ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.VERSION }}@${{ steps.push.outputs.digest }} \
+          REPO_LOWER=$(printf '%s' "${REPO}" | tr '[:upper:]' '[:lower:]')
+          "${SYFT_CMD}" "registry:ghcr.io/${REPO_LOWER}/${IMAGE_NAME}@${IMAGE_DIGEST}" \
             -o spdx-json=sbom-spdx.json \
             -o cyclonedx-json=sbom-cyclonedx.json
-          echo "✅ SBOM generated (SPDX + CycloneDX)"
+          echo "SBOM generated (SPDX + CycloneDX)"
 
       - name: Upload SBOM artifacts
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08  # v4.6.0
@@ -105,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -117,52 +151,78 @@ jobs:
           name: sbom
           path: sbom/
 
-      - name: Extract changelog entry
-        id: changelog
+      - name: Build release body from CHANGELOG
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IS_PRERELEASE: ${{ needs.build.outputs.is-prerelease }}
+          IMAGE_DIGEST: ${{ needs.build.outputs.image-digest }}
+          REPO: ${{ github.repository }}
         run: |
           python - <<'EOF'
-          import re, sys
+          import os
+          import pathlib
+          import re
+          import sys
 
-          with open("CHANGELOG.md") as f:
-              content = f.read()
+          version = os.environ["VERSION"]
+          is_prerelease = os.environ["IS_PRERELEASE"] == "true"
+          ver_num = version.lstrip("v")
+          repo = os.environ["REPO"]
+          repo_lower = repo.lower()
+          image_name = os.environ["IMAGE_NAME"]
+          digest = os.environ["IMAGE_DIGEST"]
 
-          # Find the most recent release section
-          pattern = r"## \[[\d.]+\].*?(?=## \[|\Z)"
-          match = re.search(pattern, content, re.DOTALL)
-          if match:
-              entry = match.group(0).strip()
-              print(entry[:2000])  # Truncate for Release body
-          else:
-              print("See CHANGELOG.md for details.")
+          changelog = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          candidates = [ver_num]
+          if is_prerelease and "-" in ver_num:
+              candidates.append(ver_num.split("-", 1)[0])
+
+          match = None
+          for target in candidates:
+              pattern = rf"^## \[?{re.escape(target)}\]?(?=[\s(]|$)[^\n]*\n(.*?)(?=^## |\Z)"
+              match = re.search(pattern, changelog, re.DOTALL | re.MULTILINE)
+              if match:
+                  break
+
+          if not match:
+              print(
+                  f"ERROR: CHANGELOG.md is missing an exact section for version '{ver_num}' "
+                  f"(checked: {candidates}). Add '## {ver_num}' before tagging.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          notes = match.group(0).strip()
+
+          body = (
+              f"## Open BESS Edge {version}\n\n"
+              f"### Docker Image (`Dockerfile.hardened`)\n"
+              f"```bash\n"
+              f"docker pull ghcr.io/{repo_lower}/{image_name}:{version}\n"
+              f"```\n\n"
+              f"### Image Digest (immutable reference)\n"
+              f"```text\n"
+              f"ghcr.io/{repo_lower}/{image_name}@{digest}\n"
+              f"```\n\n"
+              f"### Supply Chain Security\n"
+              f"- SBOM (SPDX + CycloneDX) generated via Syft and attached below\n"
+              f"- Built with Docker BuildKit (`Dockerfile.hardened`) — multi-arch (`linux/amd64`, `linux/arm64`)\n\n"
+              f"### Changelog\n"
+              f"{notes[:2500]}\n\n"
+              f"See [CHANGELOG.md](https://github.com/{repo}/blob/main/CHANGELOG.md) for full details.\n"
+          )
+          pathlib.Path("release-body.md").write_text(body, encoding="utf-8")
           EOF
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2
         with:
-          name: "BESSAI Edge Gateway ${{ needs.build.outputs.version }}"
-          body: |
-            ## BESSAI Edge Gateway ${{ needs.build.outputs.version }}
-
-            ### 🐳 Docker Image
-            ```
-            docker pull ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}:${{ needs.build.outputs.version }}
-            ```
-
-            ### 📦 Image Digest (immutable reference)
-            ```
-            ghcr.io/${{ github.repository }}/${{ env.IMAGE_NAME }}@${{ needs.build.outputs.image-digest }}
-            ```
-
-            ### 🔒 Supply Chain Security
-            - SBOM (SPDX + CycloneDX) attached below
-            - Built with Docker BuildKit — reproducible multi-arch image
-            - Scanned with Trivy for CVEs
-
-            ### 📋 Release Notes
-            See [CHANGELOG.md](CHANGELOG.md) for full details.
+          tag_name: ${{ needs.build.outputs.version }}
+          name: "Open BESS Edge ${{ needs.build.outputs.version }}"
+          body_path: release-body.md
           files: |
             sbom/sbom-spdx.json
             sbom/sbom-cyclonedx.json
           generate_release_notes: true
           draft: false
-          prerelease: ${{ contains(needs.build.outputs.version, '-rc') || contains(needs.build.outputs.version, '-beta') }}
+          prerelease: ${{ needs.build.outputs.is-prerelease == 'true' }}
