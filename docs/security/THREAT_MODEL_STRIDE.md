@@ -21,7 +21,7 @@
 
 ## 2. Evidencia Verificable en el Repositorio
 
-- Inyección de fallas TCP y límites de tiempo deterministas: [tests/test_transport_faults.py](../../tests/test_transport_faults.py)
-- Verificación de cadena de auditoría y detección de truncado de cola: [tests/test_audit_health_cli.py](../../tests/test_audit_health_cli.py)
-- Seguridad HTTP por token y rechazo de enlaces remotos sin token: [tests/test_dispatch_api.py](../../tests/test_dispatch_api.py), [tests/test_audit_health_cli.py](../../tests/test_audit_health_cli.py)
+- Inyección de fallas TCP y límites de tiempo deterministas: `tests/test_transport_faults.py`
+- Verificación de cadena de auditoría y detección de truncado de cola: `tests/test_audit_health_cli.py`
+- Seguridad HTTP por token y rechazo de enlaces remotos sin token: `tests/test_dispatch_api.py`, `tests/test_audit_health_cli.py`
 - Análisis estático de seguridad: `bandit -q -r src/open_bess_edge -x src/open_bess_edge/experimental` y `pip-audit` en CI.
