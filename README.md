@@ -17,7 +17,23 @@ open-bess-edge check-config config/edge_config.yaml
 open-bess-edge run --config config/edge_config.yaml
 open-bess-edge profile-info open_bess_edge_reference
 open-bess-edge verify-audit /var/lib/open-bess-edge/audit.jsonl
+# Con ancla externa (detección de truncado, SHA-256 sin clave):
+open-bess-edge verify-audit /var/lib/open-bess-edge/audit.jsonl --checkpoint /ruta/segura/checkpoint.json
+# o explícitamente: --expected-seq <N> --expected-hash <SHA256>
 ```
+
+### Contenedor endurecido (`Dockerfile.hardened`, `--read-only`)
+`Dockerfile.hardened` ejecuta el proceso como usuario sin privilegios (`10001:10001`). Al correr con sistema de archivos raíz de sólo lectura (`--read-only`), `/var/lib/open-bess-edge` **requiere** un volumen escribible porque `AuditLog` abre `/var/lib/open-bess-edge/audit.jsonl` en modo *append* (sin ese volumen el arranque falla con `Read-only file system`), y `/tmp` requiere `--tmpfs` (`HOME=/tmp`):
+
+```bash
+docker run --read-only --cap-drop=ALL --security-opt no-new-privileges \
+  --user 10001:10001 \
+  --tmpfs /tmp:rw,noexec,nosuid \
+  -v open-bess-edge-audit:/var/lib/open-bess-edge \
+  open-bess-edge:hardened run --config /app/config/edge_config.yaml
+```
+
+Si se usa un *bind mount* del host en lugar de un volumen nombrado (`open-bess-edge-audit`), el directorio del host debe ser escribible por `UID/GID 10001:10001`.
 
 ## Convención física (única en todo el código)
 P + = descarga/inyección, − = carga. Q + = capacitivo (sube tensión). La conversión desde la convención de cada
@@ -26,7 +42,7 @@ fabricante se hace sólo en el perfil (`sign`, `factor`).
 ## Ciclo de control
 `lectura → envolvente de seguridad → FFR/droop → Volt/VAR → limitador → escritura (+verificación) → latido → auditoría`
 
-Garantías, cada una con test (`tests/test_node.py`, `tests/test_fuzz_invariants.py`):
+Garantías, cada una con test (`tests/test_node.py`, `tests/test_fuzz_invariants.py`, `tests/test_transport_faults.py`, `tests/test_node_statemachine.py`):
 - Arranque en 0 kW y validación de `startup_valid_cycles` ciclos antes de operar.
 - Pérdida de telemetría: retiene la consigna `comm_loss_hold_s` (2 s) y luego fuerza 0, reintentando el 0 hasta confirmarlo.
   Un PCS sin watchdog conserva la última consigna mientras el enlace esté caído: usar el registro de latido.
@@ -73,10 +89,18 @@ el nodo exige `accept_unverified_rule_set: true`. Un EMS local envía un program
 (sólo loopback, sin TLS). Ejemplo: `config/installation_btm_peak_shaving.yaml`; decisiones y límites: `docs/spec/INSTALLATION.md`.
 
 ## Verificación
-`make check` ejecuta lint, mypy estricto, pruebas, verificador de afirmaciones y seguridad. Cubre pruebas unitarias y de
-propiedades, extremo a extremo por TCP real con inyección de fallas, fuzz de invariantes y latencia en tiempo real
-(loopback, sin PCS). Compatible con pymodbus ≥ 3.9.2 (3.9.2 a 3.15.0 probadas; 3.8.x acepta respuestas con transaction
-ID incorrecto y se excluye).
+`make check` ejecuta lint, mypy estricto, pruebas (305 canónicas del núcleo + 7 opcionales experimentales, 312 en total), compuertas de
+cobertura (≥93 % global y ≥95 % por módulo en `safety/`, `control/` y `modbus/`), verificador de afirmaciones y seguridad.
+Cubre pruebas unitarias y de propiedades, máquina de estados Hypothesis, extremo a extremo por TCP real con proxy e
+inyección de fallas, fuzz de invariantes y latencia en tiempo real (loopback, sin PCS). Compatible con pymodbus ≥ 3.9.2
+(matriz CI desde 3.9.2 hasta la última versión `<4`; 3.8.x acepta respuestas con transaction ID incorrecto y se excluye).
+
+El perfil nocturno de Hypothesis (`"nightly"`, definido en `tests/conftest.py` y ejecutado en `.github/workflows/nightly.yml`)
+eleva `tests/test_node_statemachine.py` a `≥ 1000` ejemplos (`stateful_step_count ≥ 50`, `deadline=None`) mediante
+`pytest --hypothesis-profile=nightly tests/test_node_statemachine.py` o `HYPOTHESIS_PROFILE=nightly pytest tests/test_node_statemachine.py`
+(la corrida estándar usa `35` ejemplos para mantener rápida la CI de PR).
+
+Documentación de seguridad OT y modelo de amenazas: `docs/security/THREAT_MODEL_STRIDE.md`, `docs/security/IEC_62443_4_2_MAPPING.md` y `docs/cybersecurity.md`.
 
 ## Módulos experimentales (`open_bess_edge.experimental`, fuera de la ruta de control)
 CAN/DBC (validado contra `cantools`), IEC 60870-5-104 (interopera en STARTDT e interrogación con `c104`; sin

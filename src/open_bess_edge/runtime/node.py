@@ -407,7 +407,9 @@ class EdgeNode:
         self.ffr.observe_applied(cmd.p_kw)
 
         # ---- escritura ---------------------------------------------------
-        verify = self.cfg.modbus.verify_writes and (m.cycles % self.cfg.modbus.verify_every_n_cycles == 0)
+        verify = self.cfg.modbus.verify_writes and (
+            self._write_failures > 0 or m.cycles % self.cfg.modbus.verify_every_n_cycles == 0
+        )
         try:
             wr = await self.plant.write_setpoints(cmd.p_kw, cmd.q_kvar, verify=verify,
                                                   tolerance_kw=self.cfg.modbus.verify_tolerance_kw)

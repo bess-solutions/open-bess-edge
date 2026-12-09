@@ -1,6 +1,11 @@
 # Changelog
 
-## 3.1.0 (sin publicar)
+## [Unreleased]
+- **Fase 0 (Higiene):** fijado `asyncio_default_fixture_loop_scope = "function"` en `pyproject.toml`; registro explícito de la versión resuelta de `pymodbus` en matriz CI y artefacto JSON de `pip-audit`; alineación de topics del repositorio y fecha de publicación de `v3.1.0`.
+- **Fase 1 (Comunicación y Resiliencia):** serialización de `connect`/`close`/`_call` bajo `self._lock` en `PyModbusTransport`; verificación obligatoria tras fallo de escritura (`WRITE_FAILURE`) en `EdgeNode`; suite de inyección de fallas TCP con proxy (`tests/test_transport_faults.py`) y máquina de estados Hypothesis (`tests/test_node_statemachine.py`); umbral de cobertura elevado a 93 % global y 95 % por módulo en `safety/`, `control/` y `modbus/`.
+- **Fase 4 (Seguridad OT):** detección de truncado de cola en `AuditLog.checkpoint()` / `verify_chain()`, modelo de amenazas STRIDE (`docs/security/THREAT_MODEL_STRIDE.md`), matriz de brechas IEC 62443-4-2 (`docs/security/IEC_62443_4_2_MAPPING.md`) y actualización de `Dockerfile.hardened` a v3 (`--read-only --cap-drop=ALL`).
+
+## 3.1.0 (2026-09-21)
 - Contexto de instalación: `installation` (restricciones genéricas), `grid_meter` (segundo dispositivo Modbus en el PCC), peak shaving BTM sin integrador,
   BESS-GUARD-091, estado del conjunto de reglas auditado/expuesto, API HTTP de despacho con token (loopback) y programa base con TTL.
 - `ffr.enabled` pasa a derivarse del rol cuando no se declara; FFR no permitido con `role: btm_peak_shaving`.

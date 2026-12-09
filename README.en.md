@@ -13,7 +13,23 @@ open-bess-edge check-config config/edge_config.yaml
 open-bess-edge run --config config/edge_config.yaml
 open-bess-edge profile-info open_bess_edge_reference
 open-bess-edge verify-audit /var/lib/open-bess-edge/audit.jsonl
+# With an external anchor (truncation detection, keyless SHA-256):
+open-bess-edge verify-audit /var/lib/open-bess-edge/audit.jsonl --checkpoint /secure/path/checkpoint.json
+# or explicitly: --expected-seq <N> --expected-hash <SHA256>
 ```
+
+### Hardened Container (`Dockerfile.hardened`, `--read-only`)
+`Dockerfile.hardened` runs as unprivileged user `10001:10001`. Under `--read-only`, `/var/lib/open-bess-edge` **requires** a writable volume because `AuditLog` opens `/var/lib/open-bess-edge/audit.jsonl` in append mode (without it, startup fails with `Read-only file system`), and `/tmp` requires `--tmpfs` (`HOME=/tmp`):
+
+```bash
+docker run --read-only --cap-drop=ALL --security-opt no-new-privileges \
+  --user 10001:10001 \
+  --tmpfs /tmp:rw,noexec,nosuid \
+  -v open-bess-edge-audit:/var/lib/open-bess-edge \
+  open-bess-edge:hardened run --config /app/config/edge_config.yaml
+```
+
+If using a host bind mount instead of a named volume (`open-bess-edge-audit`), ensure the host directory is owned/writable by UID/GID `10001:10001`.
 
 ## Physical Convention (Universal Across Codebase)
 P + = discharge / grid injection, − = charge. Q + = capacitive (raises voltage). Conversion from each manufacturer's convention occurs exclusively within the profile (`sign`, `factor`).
@@ -62,7 +78,11 @@ A device profile permits **control** only if it declares an active power setpoin
 Rule set validity (`VIGENTE`/`EN_EVALUACION`/`SUPUESTO`) is audited and exposed at `/status`. If not `VIGENTE`, the node requires `accept_unverified_rule_set: true`. A local EMS can supply an expiring base schedule via authenticated HTTP (loopback only, plaintext). Example: `config/installation_btm_peak_shaving.yaml`; architectural decisions: `docs/spec/INSTALLATION.md`.
 
 ## Verification
-`make check` runs linting, strict mypy type checking, test suites, claims verifier, and security audit. It covers unit, property-based, end-to-end Modbus TCP with fault injection, fuzzing, and loopback latency tests. Compatible with pymodbus ≥ 3.9.2 (3.9.2 through 3.15.0 validated; 3.8.x is excluded due to acceptance of invalid transaction IDs).
+`make check` runs linting, strict mypy type checking, test suites (305 core canonical tests + 7 optional experimental tests, 312 total), coverage gates (≥93% overall and ≥95% per module in `safety/`, `control/`, and `modbus/`), claims verifier, and security audit. It covers unit, property-based, Hypothesis state-machine, end-to-end Modbus TCP fault-injection proxy (`tests/test_transport_faults.py`), fuzzing, and loopback latency tests. Compatible with pymodbus ≥ 3.9.2 (CI matrix covers 3.9.2 through latest `<4`; 3.8.x is excluded due to acceptance of invalid transaction IDs).
+
+The Hypothesis `"nightly"` profile (registered in `tests/conftest.py` and run by `.github/workflows/nightly.yml`) scales `tests/test_node_statemachine.py` to `≥ 1000` examples (`stateful_step_count ≥ 50`, `deadline=None`) via `pytest --hypothesis-profile=nightly tests/test_node_statemachine.py` or `HYPOTHESIS_PROFILE=nightly pytest tests/test_node_statemachine.py` (default PR CI runs `35` examples for fast feedback).
+
+OT security documentation and threat analysis: `docs/security/THREAT_MODEL_STRIDE.md`, `docs/security/IEC_62443_4_2_MAPPING.md`, and `docs/cybersecurity.md`.
 
 ## Experimental Modules (`open_bess_edge.experimental`, Outside Control Loop)
 CAN/DBC (validated with `cantools`), IEC 60870-5-104 (interoperates on STARTDT and interrogation with `c104`; without t1/t2/t3 timers), and a GOOSE-like codec over UDP loopback (not Layer 2 GOOSE). No latency guarantees are claimed.

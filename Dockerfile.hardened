@@ -1,77 +1,57 @@
 # ==============================================================================
-# BESSAI Edge Gateway — Hardened Production Container (IEC 62443 SL-2)
-# Multi-stage security profile designed with Docker AI (Gordon) assistance.
-# Features: Non-root execution (UID 10001), dropped capabilities, read-only FS ready.
+# Open BESS Edge v3 — Contenedor Endurecido (non-root, read-only rootfs ready)
+# Requiere un volumen escribible en /var/lib/open-bess-edge para
+# /var/lib/open-bess-edge/audit.jsonl (y --tmpfs /tmp:rw,noexec,nosuid).
+# Si se usa un bind mount del host en lugar de un volumen nombrado, el
+# directorio del host debe pertenecer / ser escribible por UID/GID 10001:10001.
+# Diseñado para ejecutarse con:
+#   docker run --read-only --cap-drop=ALL --security-opt no-new-privileges \
+#     --user 10001:10001 --tmpfs /tmp:rw,noexec,nosuid \
+#     -v open-bess-edge-audit:/var/lib/open-bess-edge \
+#     open-bess-edge:hardened run --config /app/config/edge_config.yaml
 # ==============================================================================
 
-# ------------------------------------------------------------------------------
-# Stage 1: Build & Dependency Resolution
-# ------------------------------------------------------------------------------
-FROM python:3.12-slim-bookworm AS builder
+FROM python:3.12-slim AS build
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+WORKDIR /src
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+COPY registry ./registry
+COPY data ./data
 
-WORKDIR /build
+RUN pip install --no-cache-dir build && \
+    python -m build --wheel --outdir /dist
 
-# Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libc6-dev \
-    && rm -rf /var/lib/apt/lists/*
+FROM python:3.12-slim AS runtime
 
-# Build wheels for project and dependencies
-COPY pyproject.toml .
-RUN pip wheel --no-cache-dir --wheel-dir=/build/wheels .
-
-# ------------------------------------------------------------------------------
-# Stage 2: Hardened Runtime Environment
-# ------------------------------------------------------------------------------
-FROM python:3.12-slim-bookworm AS runtime
-
-LABEL org.opencontainers.image.title="BESSAI Edge Gateway Hardened" \
-      org.opencontainers.image.description="Hardened IEC 62443 SL-2 compliant container for BESS edge gateways" \
+LABEL org.opencontainers.image.title="Open BESS Edge Hardened" \
+      org.opencontainers.image.description="Hardened non-root container for Open BESS Edge v3" \
       org.opencontainers.image.vendor="BESS Solutions" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/bess-solutions/open-bess-edge"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.local/bin:${PATH}" \
-    EDGE_CONFIG_PATH="/app/config/edge_config.yaml"
+    HOME=/tmp
 
+RUN groupadd --system --gid 10001 obe && \
+    useradd --system --uid 10001 --gid obe --shell /usr/sbin/nologin --home-dir /app obe && \
+    mkdir -p /app/config /app/data /var/lib/open-bess-edge && \
+    chown -R obe:obe /app /var/lib/open-bess-edge
+
+COPY --from=build /dist/*.whl /tmp/
+RUN pip install --no-cache-dir /tmp/*.whl && rm -rf /tmp/*.whl
+
+COPY --chown=obe:obe config/edge_config.yaml /app/config/edge_config.yaml
+COPY --chown=obe:obe data/bess_safety_baseline.json /app/data/bess_safety_baseline.json
+
+USER 10001:10001
 WORKDIR /app
 
-# Create dedicated non-root system user and group (UID/GID 10001)
-RUN groupadd -g 10001 bessgroup && \
-    useradd -u 10001 -g bessgroup -s /usr/sbin/nologin -d /app -M bessuser
+EXPOSE 8080/tcp
 
-# Install pre-built wheels from builder stage
-COPY --from=builder /build/wheels /tmp/wheels
-RUN pip install --no-cache-dir --no-index --find-links=/tmp/wheels /tmp/wheels/* && \
-    rm -rf /tmp/wheels
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).status==200 else 1)"
 
-# Copy application configuration, telemetry baselines, and source code
-COPY --chown=bessuser:bessgroup config/ ./config/
-COPY --chown=bessuser:bessgroup data/ ./data/
-COPY --chown=bessuser:bessgroup registry/ ./registry/
-COPY --chown=bessuser:bessgroup src/ ./src/
-
-# Create runtime directories with restricted permissions
-RUN mkdir -p /app/data /tmp && \
-    chown -R bessuser:bessgroup /app/data /tmp && \
-    chmod 750 /app && \
-    chmod 770 /app/data /tmp
-
-# Switch to non-root unprivileged user
-USER 10001:10001
-
-# Substation industrial communication ports (Modbus TCP / REST telemetry)
-EXPOSE 502/tcp 8080/tcp
-
-# Healthcheck validating local gateway loop
-HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-    CMD python -c "from src.drivers.modbus_client import ModbusBESSClient; print('OK')" || exit 1
-
-ENTRYPOINT ["python", "-m", "src.edge_node"]
+ENTRYPOINT ["open-bess-edge"]
+CMD ["run", "--config", "/app/config/edge_config.yaml"]

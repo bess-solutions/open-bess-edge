@@ -9,7 +9,7 @@ import pytest
 
 from open_bess_edge import __version__
 from open_bess_edge.cli import main
-from open_bess_edge.runtime.audit import AuditLog, verify_chain
+from open_bess_edge.runtime.audit import GENESIS, AuditLog, verify_chain
 from open_bess_edge.runtime.health import HealthServer
 from tests.harness import Harness
 
@@ -22,6 +22,7 @@ def test_audit_chain_verifies_and_detects_tampering(tmp_path):
     a = AuditLog(p)
     for i in range(20):
         a.event("X", 1000.0 + i, i=i)
+    cp = a.checkpoint()
     a.close()
     assert verify_chain([p])[0]
     lines = p.read_text().splitlines()
@@ -38,6 +39,14 @@ def test_audit_chain_verifies_and_detects_tampering(tmp_path):
     # 4. línea ilegible
     t4 = tmp_path / "t4.jsonl"; t4.write_text("\n".join(lines[:3]) + "\nno-json\n")
     assert not verify_chain([t4])[0]
+    # 5. truncado de la cola: sin anclaje externo el prefijo valida, con checkpoint falla
+    t5 = tmp_path / "t5.jsonl"; t5.write_text("\n".join(lines[:-1]) + "\n")
+    assert verify_chain([t5])[0]
+    ok_seq, msg_seq = verify_chain([t5], expected_seq=cp["seq"])
+    assert not ok_seq and "truncado" in msg_seq
+    ok_hash, msg_hash = verify_chain([t5], expected_hash=cp["hash"])
+    assert not ok_hash and "truncado" in msg_hash
+    assert verify_chain([p], expected_seq=cp["seq"], expected_hash=cp["hash"])[0]
 
 
 def test_audit_resume_and_rotation(tmp_path):
@@ -169,6 +178,122 @@ def test_cli_verify_audit(tmp_path, capsys):
     assert main(["verify-audit", str(p)]) == 0 and "OK" in capsys.readouterr().out
     p.write_text(p.read_text().replace('"X"', '"Z"'))
     assert main(["verify-audit", str(p)]) == 2 and "FALLO" in capsys.readouterr().out
+
+
+def test_verify_chain_empty_log_with_zero_checkpoint(tmp_path):
+    p = tmp_path / "empty.jsonl"
+    a = AuditLog(p)
+    cp = a.checkpoint()
+    a.close()
+    assert cp == {"seq": 0, "hash": GENESIS}
+
+    assert verify_chain([p])[0] is True
+    assert verify_chain([p], expected_seq=0)[0] is True
+    assert verify_chain([p], expected_hash=cp["hash"])[0] is True
+    assert verify_chain([p], expected_seq=cp["seq"], expected_hash=cp["hash"])[0] is True
+
+    ok_seq, msg_seq = verify_chain([p], expected_seq=1)
+    assert ok_seq is False and "truncado" in msg_seq
+    ok_hash, msg_hash = verify_chain([p], expected_hash="a" * 64)
+    assert ok_hash is False and "truncado" in msg_hash
+
+    p_nonempty = tmp_path / "one.jsonl"
+    b = AuditLog(p_nonempty)
+    b.event("EVT", 1.0)
+    b.close()
+    ok_nonempty, msg_nonempty = verify_chain([p_nonempty], expected_seq=0)
+    assert ok_nonempty is False and "truncado" in msg_nonempty
+
+
+def test_cli_verify_audit_expected_and_checkpoint_flags(tmp_path, capsys):
+    p = tmp_path / "audit.jsonl"
+    a = AuditLog(p)
+    for i in range(3):
+        a.event("EVT", 10.0 + i, idx=i)
+    cp = a.checkpoint()
+    a.close()
+
+    cp_path = tmp_path / "checkpoint.json"
+    cp_path.write_text(json.dumps(cp), encoding="utf-8")
+
+    assert main(["verify-audit", str(p), "--expected-seq", str(cp["seq"]), "--expected-hash", cp["hash"]]) == 0
+    assert "OK:" in capsys.readouterr().out
+
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_path)]) == 0
+    assert "OK:" in capsys.readouterr().out
+
+    # Checkpoints con un solo campo
+    cp_seq_only = tmp_path / "cp_seq.json"
+    cp_seq_only.write_text(json.dumps({"seq": cp["seq"]}), encoding="utf-8")
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_seq_only)]) == 0
+    assert "OK:" in capsys.readouterr().out
+
+    cp_hash_only = tmp_path / "cp_hash.json"
+    cp_hash_only.write_text(json.dumps({"hash": cp["hash"]}), encoding="utf-8")
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_hash_only)]) == 0
+    assert "OK:" in capsys.readouterr().out
+
+    # Log vacío con checkpoint seq=0 / GENESIS vía CLI
+    empty_p = tmp_path / "empty.jsonl"
+    empty_log = AuditLog(empty_p)
+    empty_cp = empty_log.checkpoint()
+    empty_log.close()
+    empty_cp_path = tmp_path / "empty_cp.json"
+    empty_cp_path.write_text(json.dumps(empty_cp), encoding="utf-8")
+    assert main(["verify-audit", str(empty_p), "--checkpoint", str(empty_cp_path)]) == 0
+    assert "OK:" in capsys.readouterr().out
+    assert main(["verify-audit", str(empty_p), "--expected-seq", "0", "--expected-hash", GENESIS]) == 0
+    assert "OK:" in capsys.readouterr().out
+
+    # Truncar última línea -> FALLO con código 2
+    lines = p.read_text(encoding="utf-8").splitlines()
+    p.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+
+    assert main(["verify-audit", str(p), "--expected-seq", str(cp["seq"]), "--expected-hash", cp["hash"]]) == 2
+    assert "FALLO" in capsys.readouterr().out
+
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_path)]) == 2
+    assert "FALLO" in capsys.readouterr().out
+
+    # Rutas de error (todas devuelven 2 con ERROR en stderr)
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_path), "--expected-seq", str(cp["seq"])]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    assert main(["verify-audit", str(p), "--checkpoint", str(cp_path), "--expected-hash", cp["hash"]]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+
+    assert main(["verify-audit", str(p), "--checkpoint", str(tmp_path / "no_cp.json")]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+
+    bad_json = tmp_path / "bad_json.json"
+    bad_json.write_text("{malformed", encoding="utf-8")
+    assert main(["verify-audit", str(p), "--checkpoint", str(bad_json)]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+
+    for idx, payload in enumerate([
+        [],
+        {},
+        {"seq": None},
+        {"hash": None},
+        {"seq": None, "hash": None},
+        {"seq": True},
+        {"seq": -1},
+        {"hash": ""},
+        {"hash": "   "},
+        {"hash": 123},
+    ]):
+        invalid_cp = tmp_path / f"invalid_cp_{idx}.json"
+        invalid_cp.write_text(json.dumps(payload), encoding="utf-8")
+        assert main(["verify-audit", str(p), "--checkpoint", str(invalid_cp)]) == 2
+        assert "ERROR:" in capsys.readouterr().err
+
+    assert main(["verify-audit", str(p), "--expected-seq", "-1"]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    assert main(["verify-audit", str(p), "--expected-hash", ""]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    assert main(["verify-audit", str(p), "--expected-hash", "   "]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    assert main(["verify-audit", str(tmp_path / "missing_audit.jsonl")]) == 2
+    assert "ERROR:" in capsys.readouterr().err
 
 
 @pytest.mark.slow

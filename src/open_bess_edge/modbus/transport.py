@@ -69,53 +69,58 @@ class PyModbusTransport:
         return bool(c is not None and c.connected)
 
     async def connect(self) -> bool:
-        await self.close()
-        client = AsyncModbusTcpClient(self.host, port=self.port, **_client_kwargs(self.timeout_s))
-        try:
-            await asyncio.wait_for(client.connect(), timeout=self._outer_s)
-        except (asyncio.TimeoutError, OSError, ModbusException) as exc:
-            _safe_close(client)
-            raise PlantCommError(f"conexión Modbus a {self.host}:{self.port} fallida: {exc!r}") from exc
-        if not client.connected:
-            _safe_close(client)
-            raise PlantCommError(f"conexión Modbus a {self.host}:{self.port} no establecida")
-        self._client = client
-        return True
+        async with self._lock:
+            self._close_unlocked()
+            client = AsyncModbusTcpClient(self.host, port=self.port, **_client_kwargs(self.timeout_s))
+            try:
+                await asyncio.wait_for(client.connect(), timeout=self._outer_s)
+            except (asyncio.TimeoutError, OSError, ModbusException) as exc:
+                _safe_close(client)
+                raise PlantCommError(f"conexión Modbus a {self.host}:{self.port} fallida: {exc!r}") from exc
+            if not client.connected:
+                _safe_close(client)
+                raise PlantCommError(f"conexión Modbus a {self.host}:{self.port} no establecida")
+            self._client = client
+            return True
 
-    async def close(self) -> None:
+    def _close_unlocked(self) -> None:
         c, self._client = self._client, None
         if c is not None:
             _safe_close(c)
 
-    async def _call(self, fn_name: str, *args: Any, unit: int, **kw: Any) -> Any:
-        c = self._client
-        if c is None or not c.connected:
-            raise PlantCommError("sin conexión Modbus")
-        fn = getattr(c, fn_name)
+    async def close(self) -> None:
         async with self._lock:
+            self._close_unlocked()
+
+    async def _call(self, fn_name: str, *args: Any, unit: int, **kw: Any) -> Any:
+        async with self._lock:
+            c = self._client
+            if c is None or not c.connected:
+                raise PlantCommError("sin conexión Modbus")
+            fn = getattr(c, fn_name)
             try:
                 res = await asyncio.wait_for(fn(*args, **{UNIT_KWARG: unit}, **kw), timeout=self._outer_s)
             except asyncio.TimeoutError as exc:
-                await self.close()
+                self._close_unlocked()
                 raise PlantCommError(f"timeout Modbus en {fn_name} (>{self.timeout_s}s)") from exc
             except (OSError, ModbusException) as exc:
-                await self.close()
+                self._close_unlocked()
                 raise PlantCommError(f"error Modbus en {fn_name}: {exc!r}") from exc
             except AttributeError as exc:
                 # En pymodbus < 3.8 o ante desconexión asíncrona concurrente, pymodbus puede
                 # desasociar el socket en transport_send y disparar: 'NoneType' object has no attribute 'write'.
                 if "NoneType" in str(exc) and "write" in str(exc):
-                    await self.close()
+                    self._close_unlocked()
                     raise PlantCommError(f"error de transporte Modbus en {fn_name} (socket desconectado): {exc!r}") from exc
                 raise
-        if res is None:
-            await self.close()
-            raise PlantCommError(f"respuesta vacía en {fn_name}")
-        if res.isError():
-            # Una excepción Modbus válida no implica enlace roto; se propaga sin cerrar.
-            code = getattr(res, "exception_code", None)
-            raise PlantCommError(f"excepción Modbus en {fn_name}: código={code} ({res})")
-        return res
+            if res is None:
+                self._close_unlocked()
+                raise PlantCommError(f"respuesta vacía en {fn_name}")
+            if res.isError():
+                # Una excepción Modbus válida no implica enlace roto; se propaga sin cerrar.
+                code = getattr(res, "exception_code", None)
+                raise PlantCommError(f"excepción Modbus en {fn_name}: código={code} ({res})")
+            return res
 
     async def read(self, function: str, address: int, count: int, unit: int) -> list[int]:
         name = "read_holding_registers" if function == "holding" else "read_input_registers"

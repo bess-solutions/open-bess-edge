@@ -234,3 +234,34 @@ def test_property_verdict_invariants(v_min, v_max, t, iso, soc, f, v):
         assert verdict.p_discharge_max_kw == 0 and verdict.p_charge_max_kw == 0
     if verdict.tripped:
         assert not verdict.allow_output
+
+
+def test_limits_ordering_and_unreadable_file(tmp_path):
+    from pydantic import ValidationError
+
+    from open_bess_edge.errors import ConfigError
+    from open_bess_edge.safety.limits import CellLimits, GridAlarms, RackLimits, SafetyLimits, SocLimits
+
+    with pytest.raises(ValidationError, match="voltage_min"):
+        CellLimits(voltage_min_v=3.3, voltage_nominal_v=3.2)
+    with pytest.raises(ValidationError, match="temp_derate_c"):
+        CellLimits(temp_derate_c=50.0, temp_max_c=45.0)
+    with pytest.raises(ValidationError, match="temp_min_c"):
+        CellLimits(temp_min_c=60.0, temp_max_c=50.0)
+    with pytest.raises(ValidationError, match="string_voltage"):
+        RackLimits(string_voltage_min_v=1000.0, string_voltage_max_v=900.0)
+    with pytest.raises(ValidationError, match="min_pct"):
+        SocLimits(min_pct=80.0, max_pct=60.0)
+    with pytest.raises(ValidationError, match="taper_pct"):
+        SocLimits(min_pct=40.0, max_pct=60.0, taper_pct=15.0)
+    with pytest.raises(ValidationError, match="f_alarm"):
+        GridAlarms(f_alarm_low_hz=51.0, f_alarm_high_hz=49.0)
+    with pytest.raises(ValidationError, match="v_alarm"):
+        GridAlarms(v_alarm_low_pu=1.1, v_alarm_high_pu=0.9)
+    with pytest.raises(ValidationError, match="desconocidas"):
+        SafetyLimits(required_signals=("unknown_sig",))
+
+    bad_utf8 = tmp_path / "bad_bytes.json"
+    bad_utf8.write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(ConfigError, match="No se pudo leer"):
+        load_limits(bad_utf8)
