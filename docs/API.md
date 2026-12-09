@@ -187,4 +187,4 @@ Key spans exported:
 | `SAFETY_SOC_MAX` | ❌ | `95` | Maximum SOC limit (%) |
 | `BESSAI_DRL_ENABLED` | ❌ | `false` | Enable DRL dispatch control |
 
-Full configuration reference: [`config/.env.example`](../config/.env.example)
+Full configuration reference: [`.env.example`](https://github.com/bess-solutions/open-bess-edge/blob/main/.env.example)

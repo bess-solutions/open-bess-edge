@@ -5,6 +5,10 @@ repo_url: https://github.com/bess-solutions/open-bess-edge
 repo_name: bess-solutions/open-bess-edge
 copyright: Copyright &copy; 2024-2026 BESS Solutions — Apache 2.0 License
 
+validation:
+  links:
+    anchors: warn
+
 theme:
   name: material
   logo: assets/logo.png
@@ -127,10 +131,12 @@ nav:
     - Good First Issues: GOOD_FIRST_ISSUES.md
     - Research Topics: research_topics.md
   - Benchmarks:
-    - BENCHMARK-001 Latency: benchmarks/BENCHMARK-001-latency.md
-    - BENCHMARK-002 Scale: benchmarks/BENCHMARK-002-scale.md
-    - BENCHMARK-003 Security: benchmarks/BENCHMARK-003-security.md
-    - BENCHMARK-005 Edge Devices: benchmarks/BENCHMARK-005-edge-devices.md
+    - Estado v3 (Fase 2.1): benchmarks/README.md
+    - Archivo histórico (v2):
+      - BENCHMARK-001 Latency (v2): archive/benchmarks-v2/BENCHMARK-001-latency.md
+      - BENCHMARK-002 Scale (v2): archive/benchmarks-v2/BENCHMARK-002-scale.md
+      - BENCHMARK-003 Security (v2): archive/benchmarks-v2/BENCHMARK-003-security.md
+      - BENCHMARK-005 Edge Devices (v2): archive/benchmarks-v2/BENCHMARK-005-edge-devices.md
   - Development:
     - Release Process: release_process.md
     - Security Guide (Maintainer): security_guide_maintainer.md
@@ -145,8 +151,6 @@ extra:
       link: https://github.com/bess-solutions/open-bess-edge
     - icon: fontawesome/brands/linkedin
       link: https://www.linkedin.com/company/bess-solutions
-  version:
-    provider: mike
 
 extra_css:
   - stylesheets/extra.css

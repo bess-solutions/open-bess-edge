@@ -8,7 +8,7 @@
 
 ### ¿Con qué inversores y sistemas BMS es compatible?
 
-Open BESS Edge utiliza perfiles JSON estandarizados en la carpeta [`registry/`](../registry/) para mapear registros Modbus TCP a señales canónicas. 
+Open BESS Edge utiliza perfiles JSON estandarizados en la carpeta [`registry/`](https://github.com/bess-solutions/open-bess-edge/tree/main/registry) para mapear registros Modbus TCP a señales canónicas. 
 
 Los perfiles incluidos son:
 - **`open_bess_edge_reference`**: Perfil canónico con capacidad de control activo y reactivo (P/Q) y verificación de latido (*heartbeat*).

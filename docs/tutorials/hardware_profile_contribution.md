@@ -172,11 +172,11 @@ Consulta estos perfiles existentes para inspirarte:
 
 | Perfil | Protocolo | Complejidad |
 |---|---|---|
-| [`victron_multiplus2.json`](../../registry/victron_multiplus2.json) | Modbus RTU | Media |
-| [`huawei_sun2000.json`](../../registry/huawei_sun2000.json) | Modbus TCP | Alta |
-| [`solaredge_storedge.json`](../../registry/solaredge_storedge.json) | SunSpec Model 124 | Alta |
-| [`byd_battery_box.json`](../../registry/byd_battery_box.json) | CAN bus | Avanzada |
-| [`tesla_powerwall3.json`](../../registry/tesla_powerwall3.json) | REST API | Avanzada |
+| [`victron_multiplus2.json`](https://github.com/bess-solutions/open-bess-edge/blob/main/registry/victron_multiplus2.json) | Modbus RTU | Media |
+| [`huawei_sun2000.json`](https://github.com/bess-solutions/open-bess-edge/blob/main/registry/huawei_sun2000.json) | Modbus TCP | Alta |
+| [`solaredge_storedge.json`](https://github.com/bess-solutions/open-bess-edge/blob/main/registry/solaredge_storedge.json) | SunSpec Model 124 | Alta |
+| [`byd_battery_box.json`](https://github.com/bess-solutions/open-bess-edge/blob/main/registry/byd_battery_box.json) | CAN bus | Avanzada |
+| [`tesla_powerwall3.json`](https://github.com/bess-solutions/open-bess-edge/blob/main/registry/tesla_powerwall3.json) | REST API | Avanzada |
 
 ---
 

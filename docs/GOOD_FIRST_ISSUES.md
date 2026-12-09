@@ -3,7 +3,7 @@
 Welcome to BESSAI! This document lists **12 concrete issues** ready for new contributors.
 Each issue has a clear scope, the files involved, acceptance criteria, and estimated effort.
 
-> **Before starting:** Read [CONTRIBUTING.md](../CONTRIBUTING.md) and join [Discord `#dev`](https://discord.gg/ZqpE8AZs) to claim an issue.
+> **Before starting:** Read [CONTRIBUTING.md](https://github.com/bess-solutions/open-bess-edge/blob/main/CONTRIBUTING.md) and join [Discord `#dev`](https://discord.gg/ZqpE8AZs) to claim an issue.
 
 ---
 

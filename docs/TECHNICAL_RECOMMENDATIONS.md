@@ -243,4 +243,4 @@ def aggregate_setpoints(
 | REQ-004 | WebSocket telemetry feed | P2 | ~12h | Open |
 | REQ-005 | Fleet multi-site aggregation | P3 | ~24h | Open |
 
-> To claim any of these, open a GitHub Issue referencing this document and the REQ ID, then follow the contribution process in [CONTRIBUTING.md](../CONTRIBUTING.md).
+> To claim any of these, open a GitHub Issue referencing this document and the REQ ID, then follow the contribution process in [CONTRIBUTING.md](https://github.com/bess-solutions/open-bess-edge/blob/main/CONTRIBUTING.md).

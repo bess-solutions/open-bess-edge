@@ -159,8 +159,6 @@ sudo systemctl enable docker
 
 ## Próximos pasos
 
-- 📍 [Adopter Hub](ADOPTER_HUB.md) — si es tu primera instalación real
-- 📅 [Onboarding Día 0 → 7](ONBOARDING_7DAYS.md) — roadmap completo hasta producción
 - [Configura MQTT](./mqtt_integration.md) para publicar en Home Assistant, AWS IoT o un broker propio
 - [Arquitectura del sistema](./architecture.md)
 - [Runbook de operaciones](./runbook.md)

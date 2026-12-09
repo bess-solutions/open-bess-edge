@@ -1,6 +1,8 @@
 # BENCHMARK-005: Edge Device Performance — Raspberry Pi 4 / 5 / Intel NUC
 
-> **Versión**: 1.0.0 · **Fecha**: 2026-02-24  
+> **Histórico (arquitectura v2):** Documento medido sobre la arquitectura previa a v3; no aplica a Open BESS Edge v3 ni es reproducible con el código actual. Los benchmarks vigentes de v3 están pendientes de la Fase 2.1 (ver [Benchmarks v3](../../benchmarks/README.md)).
+
+> **Versión**: 1.0.0 · **Fecha**: 2026-02-24 · **Estado**: Archivado (v2)
 > **Componente**: `src/` completo · modo normal y `BESSAI_LIGHTWEIGHT=1`  
 > **BEP**: —
 
@@ -110,7 +112,7 @@ O al arrancar el gateway:
 BESSAI_LIGHTWEIGHT=1 python main.py
 ```
 
-Ver [`src/core/lightweight_mode.py`](../../src/core/lightweight_mode.py) para los componentes desactivados.
+Ver `src/core/lightweight_mode.py` (módulo de v2 retirado en v3) para los componentes desactivados.
 
 ---
 

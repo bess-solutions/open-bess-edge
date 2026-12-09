@@ -119,7 +119,7 @@ If the patch cannot be completed within the SLA, PSIRT will:
 3. Publish the GitHub Security Advisory
 4. Update `CHANGELOG.md` with the public CVE reference
 5. Post in GitHub Discussions: "Security advisory published: BESSAI-SEC-YYYY-NNN"
-6. Notify adopters listed in [`docs/adopters.md`](../adopters.md) via email if deploying in production
+6. Notify adopters via GitHub Security Advisories and Discussions if deploying in production
 
 ---
 
@@ -149,7 +149,7 @@ All resolved vulnerabilities are tracked in GitHub Security Advisories:
 
 ## References
 
-- [SECURITY.md](../../SECURITY.md) — Public vulnerability disclosure policy
+- [SECURITY.md](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) — Public vulnerability disclosure policy
 - [Patch Management SLA](patch_management_sla.md)
 - [IEC 62443 SL-2 Certification Path](iec_62443_sl2_certification_path.md)
 - [ISO/IEC 29147:2018](https://www.iso.org/standard/72311.html) — Coordinated vulnerability disclosure
