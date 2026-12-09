@@ -178,7 +178,7 @@ docker compose -f infrastructure/docker/docker-compose.yml --profile simulator -
 
 ## 7. Variables de Entorno Clave
 
-Ver la plantilla completa en [`config/.env.example`](../config/.env.example).
+Ver la plantilla completa en [`.env.example`](https://github.com/bess-solutions/open-bess-edge/blob/main/.env.example).
 
 | Variable | Default | Descripción |
 |---|---|---|

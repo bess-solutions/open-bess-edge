@@ -122,7 +122,7 @@ The BESSAI Edge Gateway is a software-defined industrial gateway that:
 | TOTP MFA | `src/interfaces/totp_auth.py`, `tests/test_totp_auth.py` |
 | SIEM config | `infrastructure/loki/loki-config.yaml`, `infrastructure/docker/otel-collector-config.yaml` |
 | SLSA + cosign | `.github/workflows/release.yml` |
-| Vulnerability policy | [`SECURITY.md`](../../SECURITY.md) |
+| Vulnerability policy | [`SECURITY.md`](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) |
 | Patch SLA | [`docs/compliance/patch_management_sla.md`](patch_management_sla.md) |
 
 ---

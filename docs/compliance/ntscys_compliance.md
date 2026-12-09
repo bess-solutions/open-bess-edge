@@ -82,7 +82,7 @@ BESSAI Edge Gateway is designed to interface with Battery Energy Storage Systems
 | Audit logging | `structlog` structured logging in all modules; Cloud Logging via OTel |
 | Software integrity verification | Docker image signed via cosign (planned in release.yml) |
 | Vulnerability management | Dependabot weekly scans; `pip-audit` in CI |
-| Incident response plan | See [`SECURITY.md`](../../SECURITY.md) |
+| Incident response plan | See [`SECURITY.md`](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) |
 
 ---
 

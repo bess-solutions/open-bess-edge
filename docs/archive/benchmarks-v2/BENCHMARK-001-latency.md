@@ -1,8 +1,10 @@
 # BESSAI Benchmark 001 — Gateway Cycle Latency
 
+> **Histórico (arquitectura v2):** Documento medido sobre la arquitectura previa a v3; no aplica a Open BESS Edge v3 ni es reproducible con el código actual. Los benchmarks vigentes de v3 están pendientes de la Fase 2.1 (ver [Benchmarks v3](../../benchmarks/README.md)).
+
 **Version:** 1.0.0  
 **Date:** 2026-02-22  
-**Status:** Active  
+**Status:** Archived (v2 — superseded in v3)
 **Reference Hardware:** Raspberry Pi 4B (4 GB RAM, ARM64) + Modbus TCP Simulator on localhost
 
 ---

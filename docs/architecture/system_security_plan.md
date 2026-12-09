@@ -168,6 +168,6 @@ This SSP must be reviewed and updated:
 - [IEC 62443 SL-2 Certification Path](../compliance/iec_62443_sl2_certification_path.md)
 - [PSIRT Process](../compliance/psirt_process.md)
 - [Patch Management SLA](../compliance/patch_management_sla.md)
-- [SECURITY.md](../../SECURITY.md)
+- [SECURITY.md](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md)
 - [ADR-001: Edge-First Architecture](../adr/)
 - IEC 62443-3-3:2013 — Industrial automation and control systems security

@@ -127,10 +127,12 @@ nav:
     - Good First Issues: GOOD_FIRST_ISSUES.md
     - Research Topics: research_topics.md
   - Benchmarks:
-    - BENCHMARK-001 Latency: benchmarks/BENCHMARK-001-latency.md
-    - BENCHMARK-002 Scale: benchmarks/BENCHMARK-002-scale.md
-    - BENCHMARK-003 Security: benchmarks/BENCHMARK-003-security.md
-    - BENCHMARK-005 Edge Devices: benchmarks/BENCHMARK-005-edge-devices.md
+    - Estado v3 (Fase 2.1): benchmarks/README.md
+    - Archivo histórico (v2):
+      - BENCHMARK-001 Latency (v2): archive/benchmarks-v2/BENCHMARK-001-latency.md
+      - BENCHMARK-002 Scale (v2): archive/benchmarks-v2/BENCHMARK-002-scale.md
+      - BENCHMARK-003 Security (v2): archive/benchmarks-v2/BENCHMARK-003-security.md
+      - BENCHMARK-005 Edge Devices (v2): archive/benchmarks-v2/BENCHMARK-005-edge-devices.md
   - Development:
     - Release Process: release_process.md
     - Security Guide (Maintainer): security_guide_maintainer.md

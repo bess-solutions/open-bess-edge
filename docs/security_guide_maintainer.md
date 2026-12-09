@@ -152,7 +152,7 @@ Always request review from a Core Maintainer (in addition to normal review) when
 
 ### 5.1 Reporting a Vulnerability
 
-See [`SECURITY.md`](../SECURITY.md) and [`docs/compliance/psirt_process.md`](compliance/psirt_process.md).
+See [`SECURITY.md`](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) and [`docs/compliance/psirt_process.md`](compliance/psirt_process.md).
 
 **PSIRT contact:** ingenieria@bess-solutions.cl  
 **PGP key:** Published on `SECURITY.md`
@@ -238,7 +238,7 @@ Complete this checklist before your first merge:
 - [ ] Add your GPG public key to GitHub
 - [ ] Configure `git config --global commit.gpgsign true`
 - [ ] Read this guide completely
-- [ ] Read [`SECURITY.md`](../SECURITY.md) and [`CONTRIBUTING.md`](../CONTRIBUTING.md)
+- [ ] Read [`SECURITY.md`](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) and [`CONTRIBUTING.md`](https://github.com/bess-solutions/open-bess-edge/blob/main/CONTRIBUTING.md)
 - [ ] Acknowledge the two-person integrity rule in writing (reply to your onboarding PR)
 
 ---

@@ -144,4 +144,4 @@ BESSAI Edge Gateway es un proyecto open source real, con código en producción,
 
 ---
 
-*BESSAI cree en la ciencia abierta. Todas las publicaciones derivadas de colaboraciones con este proyecto pueden usar nuestro código y datos libremente bajo la licencia [Apache 2.0](../LICENSE) y las condiciones de co-autoría acordadas.*
+*BESSAI cree en la ciencia abierta. Todas las publicaciones derivadas de colaboraciones con este proyecto pueden usar nuestro código y datos libremente bajo la licencia [Apache 2.0](https://github.com/bess-solutions/open-bess-edge/blob/main/LICENSE) y las condiciones de co-autoría acordadas.*

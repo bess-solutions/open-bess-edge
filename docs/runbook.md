@@ -113,7 +113,7 @@ docker compose stop bessai-gateway
 | 🟠 High (gateway down) | < 1 hour | On-call engineer |
 | 🟡 Medium (cloud disconnected) | < 4 hours | On-call engineer |
 
-See [SECURITY.md](../SECURITY.md) for security incident handling.
+See [SECURITY.md](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md) for security incident handling.
 
 ---
 
@@ -121,7 +121,5 @@ See [SECURITY.md](../SECURITY.md) for security incident handling.
 
 | Recurso | Enlace |
 |---------|--------|
-| Hub de adopción | [ADOPTER_HUB.md](ADOPTER_HUB.md) |
-| Onboarding día 0 → 7 | [ONBOARDING_7DAYS.md](ONBOARDING_7DAYS.md) |
 | FAQ técnica | [FAQ.md](FAQ.md) |
 | Soporte (issue) | [GitHub Issues](https://github.com/bess-solutions/open-bess-edge/issues/new?template=adopter_support.yml) |
