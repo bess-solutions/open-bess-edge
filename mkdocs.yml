@@ -5,6 +5,10 @@ repo_url: https://github.com/bess-solutions/open-bess-edge
 repo_name: bess-solutions/open-bess-edge
 copyright: Copyright &copy; 2024-2026 BESS Solutions — Apache 2.0 License
 
+validation:
+  links:
+    anchors: warn
+
 theme:
   name: material
   logo: assets/logo.png
@@ -147,8 +151,6 @@ extra:
       link: https://github.com/bess-solutions/open-bess-edge
     - icon: fontawesome/brands/linkedin
       link: https://www.linkedin.com/company/bess-solutions
-  version:
-    provider: mike
 
 extra_css:
   - stylesheets/extra.css

@@ -169,5 +169,5 @@ This SSP must be reviewed and updated:
 - [PSIRT Process](../compliance/psirt_process.md)
 - [Patch Management SLA](../compliance/patch_management_sla.md)
 - [SECURITY.md](https://github.com/bess-solutions/open-bess-edge/blob/main/SECURITY.md)
-- [ADR-001: Edge-First Architecture](../adr/)
+- [Architecture Decision Records (ADRs)](../adr/README.md)
 - IEC 62443-3-3:2013 — Industrial automation and control systems security

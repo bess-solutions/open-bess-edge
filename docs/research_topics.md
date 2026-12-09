@@ -72,7 +72,7 @@ BESSAI Edge Gateway es un proyecto open source real, con código en producción,
 **Nivel**: Magíster / Doctorado  
 **Estado**: 🟢 Disponible  
 
-**Contexto**: El proyecto plantea un piloto VPP con 5 sitios BESS coordinados en Chile (BEP-0300, Q4 2026). El protocolo de coordinación y el algoritmo de consenso para respuesta de frecuencia < 500 ms aúnn están abiertos a investigación.
+**Contexto**: En una coordinación multi-sitio VPP (capa superior al gateway determinista de borde v3), el protocolo de coordinación y el algoritmo de consenso para respuesta de frecuencia < 500 ms aún están abiertos a investigación.
 
 **Pregunta de investigación**: ¿Qué algoritmo de consenso distribuido (ADMM, gossip, mean-field) minimiza la latencia de coordinación VPP manteniendo la equidad entre sitios en una topología de red chilena real?
 
